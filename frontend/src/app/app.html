@@ -1,0 +1,93 @@
+<header class="top">
+  <div class="brand"><span class="logo">⚗</span> ChemClips</div>
+  <span class="tag">AI chemistry explainer videos</span>
+</header>
+
+<main class="layout">
+  <section class="left">
+    <div class="card ask">
+      <h1>What do you want explained?</h1>
+      <form (ngSubmit)="submit()">
+        <input name="q" [ngModel]="query()" (ngModelChange)="query.set($event)" placeholder="e.g. How does the pH scale work?" autocomplete="off" />
+        <button type="submit" [disabled]="submitting() || query().trim().length < 3">{{ submitting() ? 'Sending…' : 'Make video' }}</button>
+      </form>
+      <div class="chips">
+        @for (t of topics(); track t.id) {
+          <button type="button" class="chip" (click)="pick(t)">{{ t.example_query }}</button>
+        }
+      </div>
+      @if (apiError()) { <p class="error">{{ apiError() }}</p> }
+    </div>
+
+    <div class="card">
+      <h2>Your videos <span class="count">{{ jobs().length }}</span></h2>
+      @if (!jobs().length) { <p class="muted">No requests yet. Pick a question above.</p> }
+      <ul class="jobs">
+        @for (j of jobs(); track j.id) {
+          <li [class.sel]="j.id === selectedId()" (click)="selectedId.set(j.id)">
+            <div class="thumb">
+              @if (j.thumbnail_url) { <img [src]="j.thumbnail_url" alt="" /> } @else { <div class="ph"></div> }
+            </div>
+            <div class="meta">
+              <div class="q">{{ j.query }}</div>
+              <div class="sub">{{ j.created_at | date: 'HH:mm:ss' }} @if (j.duration_s) { · {{ j.duration_s | number: '1.0-0' }}s }</div>
+            </div>
+            <span class="badge" [attr.data-s]="j.status">{{ label[j.status] }}</span>
+          </li>
+        }
+      </ul>
+    </div>
+  </section>
+
+  <section class="right">
+    @if (selected(); as j) {
+      <div class="card player">
+        <div class="player-head">
+          <div>
+            <div class="muted small">{{ j.topic_title ?? 'Request' }}</div>
+            <h2>{{ j.query }}</h2>
+          </div>
+          <span class="badge big" [attr.data-s]="j.status">{{ label[j.status] }}</span>
+        </div>
+
+        @if (j.status === 'completed' && j.video_url) {
+          <video [src]="j.video_url" controls autoplay></video>
+          <div class="row">
+            <a class="btn" [href]="j.video_url" download>Download MP4</a>
+            <span class="muted small">{{ j.duration_s }}s · voice: {{ j.tts_engine }}</span>
+          </div>
+        } @else if (j.status === 'failed') {
+          <div class="failbox">
+            <strong>{{ j.error_code }}</strong>
+            <p>{{ j.error_message }}</p>
+          </div>
+        } @else {
+          <div class="waiting">
+            <div class="spinner"></div>
+            <p>{{ label[j.status] }}… {{ (j.progress * 100) | number: '1.0-0' }}%</p>
+            <div class="bar"><div [style.width.%]="j.progress * 100"></div></div>
+          </div>
+        }
+
+        <ol class="stages">
+          @for (s of stages; track s) {
+            <li [attr.data-state]="stageState(j, s)"><span class="dot"></span>{{ label[s] }}</li>
+          }
+        </ol>
+
+        <details>
+          <summary>Job log</summary>
+          <table>
+            @for (h of j.history; track $index) {
+              <tr><td>{{ h.at | date: 'HH:mm:ss.SSS' }}</td><td>{{ h.status }}</td><td class="muted">{{ h.note }}</td></tr>
+            }
+          </table>
+        </details>
+      </div>
+    } @else {
+      <div class="card empty">
+        <p>Ask a question to generate a short narrated explainer video.</p>
+      </div>
+    }
+  </section>
+</main>
